@@ -79,11 +79,14 @@ CablePoint CableCar::findGrip(int _i, const CableNetwork &_net) const {
 
   for (int c = 0; c < (int)cables.size(); ++c) {
     int maxU = cables[c].ids.size() - 1;
+    // meters per segment, long for the edges of the billboards
+    double length = std::max(1.0, cables[c].segment);
+    double step = 0.5 * cables[c].gripStep();
     for (int k = 0; k <= maxU; ++k) {
       // quick rejection of far away segments
-      if ((particles[cables[c].ids[k]].pos - s).length() > grabReach + 1)
+      if ((particles[cables[c].ids[k]].pos - s).length() > grabReach + length)
         continue;
-      for (double f = 0; f < 1 && k + f <= maxU; f += 0.5) {
+      for (double f = 0; f < 1 && k + f <= maxU; f += step) {
         CablePoint cp{c, k + f};
         double cost = gripCost(_i, cp, _net, false);
         if (cost < bestCost) {
@@ -182,7 +185,7 @@ void CableCar::climb(int _i, const CableNetwork &_net, double _dt) {
   const Cable &cable = _net.getCables()[arm.grip.cable];
   double maxU = cable.ids.size() - 1;
   double du = climbSpeed * _dt / cable.segment;
-  double probe = 0.25;
+  double probe = 0.25 * cable.gripStep();
 
   CablePoint up = arm.grip, down = arm.grip;
   up.u = std::min(maxU, arm.grip.u + probe);

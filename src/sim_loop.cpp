@@ -24,7 +24,7 @@ void SimLoop::buildWorld(context *ctx) {
   ctx->city->generate(ctx->seed, ctx->halfWidth, ctx->halfHeight,
                       std::round(ctx->anchorCount * area));
   ctx->cableNetwork.generate(ctx->seed, ctx->halfWidth, ctx->halfHeight,
-                             ctx->city->getAnchors());
+                             ctx->city->getAnchors(), ctx->billboards.getSizes());
   ctx->cableCar.reset(ctx->cableNetwork, ctx->target);
   ctx->replanTimer = 0;
 }
@@ -98,8 +98,11 @@ void SimLoop::render(context *ctx) {
     ctx->ui.drawTrajectory(ctx->helperVars.getTrajectory(), 200);
   if (ctx->helperVars.getPathOn())
     ctx->pathPlanner.draw(ctx->ui, ctx->helperVars.getDebug());
+  ctx->billboards.draw(ctx->ui, ctx->cableNetwork);
+  // the pod and the crosshair are in front of the billboards and their texts
+  ctx->ui.startRecording();
   ctx->cableCar.draw(ctx->ui, ctx->helperVars.getDebug());
-  ctx->city->drawFront(ctx->ui);
+  ctx->city->drawFront(ctx->ui); // not recorded (spans and quads)
 
   // target crosshair
   Vec2 t = ctx->target;
@@ -116,6 +119,8 @@ void SimLoop::render(context *ctx) {
     ctx->ui.drawThickLine(p - Vec2(0.6, 0.6), p + Vec2(0.6, 0.6), 3);
     ctx->ui.drawThickLine(p - Vec2(0.6, -0.6), p + Vec2(0.6, -0.6), 3);
   }
+  ctx->billboards.drawOverlay(ctx->ui, ctx->cableNetwork,
+                              ctx->ui.stopRecording());
 
   ctx->ui.present(); // shows rendered objects
 }

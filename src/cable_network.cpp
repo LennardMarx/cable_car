@@ -22,11 +22,13 @@ double CableNetwork::sagDepth(double _D, double _L) {
 
 void CableNetwork::generate(unsigned _seed, double _halfWidth,
                             double _halfHeight,
-                            const std::vector<Vec2> &_anchors) {
+                            const std::vector<Vec2> &_anchors,
+                            const std::vector<Vec2> &_boardSizes) {
   particles.clear();
   links.clear();
   bends.clear();
   cables.clear();
+  boards.clear();
   anchors.clear();
   rng.seed(_seed);
   halfWidth = _halfWidth;
@@ -86,7 +88,107 @@ void CableNetwork::generate(unsigned _seed, double _halfWidth,
     tangles++;
   }
 
+  addBoards(_boardSizes);
   settle(5.0);
+}
+
+// billboards, each hanging from the pair of anchors which suits it best:
+// spread across the screen at alternating heights, without overlaps
+void CableNetwork::addBoards(const std::vector<Vec2> &_sizes) {
+  struct Spot {
+    int a, b;    // anchors
+    Vec2 center; // of the board
+  };
+  std::vector<Vec2> centers;
+  for (size_t i = 0; i < _sizes.size(); ++i) {
+    const Vec2 size = _sizes[i];
+    Vec2 wish(halfWidth * ((2 * i + 1.0) / _sizes.size() - 1),
+              halfHeight * (i % 2 == 0 ? 0.15 : -0.2));
+    Spot best{-1, -1, {}};
+    double bestCost = 1e9;
+    for (int a : anchors) {
+      for (int b : anchors) {
+        Vec2 pa = particles[a].pos, pb = particles[b].pos;
+        double spread = pb.x - pa.x - size.x;
+        if (pb.x - pa.x < 0.5 * size.x || std::max(pa.y, pb.y) > halfHeight ||
+            std::max(std::abs(pa.x), std::abs(pb.x)) > halfWidth)
+          continue;
+        for (double top = std::min(pa.y, pb.y) - minSupport;
+             top - size.y > -halfHeight + boardGap; top -= 1) {
+          // both cables with the same slope: the board hangs level
+          double ha = pa.y - top, hb = pb.y - top;
+          double left = pa.x + spread * ha / (ha + hb);
+          Vec2 center(left + size.x / 2, top - size.y / 2);
+          if (std::abs(center.x) + size.x / 2 > halfWidth - boardGap)
+            continue;
+          double cost = std::abs(center.x - wish.x) + std::abs(center.y - wish.y) +
+                        0.5 * std::abs(spread - 1);
+          // overlapping only if there is no other way
+          for (size_t j = 0; j < centers.size(); ++j) {
+            Vec2 d = center - centers[j];
+            if (std::abs(d.x) < (size.x + _sizes[j].x) / 2 + boardGap &&
+                std::abs(d.y) < (size.y + _sizes[j].y) / 2 + boardGap)
+              cost += 1000;
+          }
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = {a, b, center};
+          }
+        }
+      }
+    }
+    if (best.a < 0) { // nowhere to hang it from: own anchors above the wish
+      best.center = wish;
+      double y = std::min(halfHeight, wish.y + size.y / 2 + 4 * minSupport);
+      best.a = addParticle({wish.x - size.x / 2, y}, 0);
+      best.b = addParticle({wish.x + size.x / 2, y}, 0);
+    }
+    centers.push_back(best.center);
+
+    Board board;
+    board.size = size;
+    Vec2 half = size / 2;
+    const Vec2 local[4] = {{-half.x, half.y}, {half.x, half.y},
+                           {half.x, -half.y}, {-half.x, -half.y}};
+    for (int k = 0; k < 4; ++k)
+      board.corners[k] = addParticle(best.center + local[k], 4 / boardMass);
+    // one cable longer, the other one shorter: tilted to a random side
+    double uneven = uniform(minTilt, maxTilt) * size.x / 2;
+    if (uniformInt(0, 1) == 0)
+      uneven = -uneven;
+    const int ends[2] = {best.a, best.b};
+    for (int k = 0; k < 2; ++k) {
+      Vec2 d = particles[board.corners[k]].pos - particles[ends[k]].pos;
+      addCable(ends[k], board.corners[k],
+               d.length() + (k == 0 ? uneven : -uneven), CableType::SUPPORT);
+    }
+    // edges and diagonals keep the rectangle rigid
+    for (int k = 0; k < 4; ++k)
+      for (int l = k + 1; l < 4; ++l)
+        links.push_back({board.corners[k], board.corners[l],
+                         (local[l] - local[k]).length()});
+    // the pod can hold on to the edges (forces act on their two corners)
+    for (int k = 0; k < 4; ++k) {
+      int l = (k + 1) % 4;
+      Cable edge;
+      edge.type = CableType::EDGE;
+      edge.ids = {board.corners[k], board.corners[l]};
+      edge.segment = (local[l] - local[k]).length();
+      edge.shade = 0;
+      edge.firstLink = links.size(); // held by the links above, no own ones
+      edge.firstBend = bends.size();
+      cables.push_back(edge);
+    }
+    boards.push_back(board);
+  }
+}
+
+BoardPose CableNetwork::getBoardPose(const Board &_board) const {
+  Vec2 p[4];
+  for (int k = 0; k < 4; ++k)
+    p[k] = particles[_board.corners[k]].pos;
+  Vec2 right = p[1] - p[0] + p[2] - p[3]; // mean of the top and bottom edges
+  return {(p[0] + p[1] + p[2] + p[3]) / 4, std::atan2(right.y, right.x)};
 }
 
 int CableNetwork::addParticle(const Vec2 &_pos, double _invMass) {
@@ -150,8 +252,8 @@ void CableNetwork::moveAnchors(double _t) {
 // being torn (rest lengths grow with the distance of its ends)
 void CableNetwork::payOut() {
   for (Cable &c : cables) {
-    if (c.type == CableType::HANGING)
-      continue; // both ends held: between anchors or tied into a cable
+    if (c.type != CableType::DRAPED && c.type != CableType::TANGLED)
+      continue; // only cables held at both ends (anchors, other cables)
     int segments = c.ids.size() - 1;
     double chord = (particles[c.ids.back()].pos - particles[c.ids[0]].pos).length();
     if (chord < taut * c.segment * segments)
@@ -314,8 +416,11 @@ void CableNetwork::applyForce(const CablePoint &_cp, const Vec2 &_f) {
 void CableNetwork::draw(UI &_ui, const CableStyle &_style) {
   // cables, between the translucent city and the solid pod
   for (const Cable &c : cables) {
-    _ui.setAlpha(_style.alpha + _style.alphaSpread * c.shade);
-    double width = c.type == CableType::DRAPED ? 2.5 : 2;
+    if (c.type == CableType::EDGE)
+      continue; // drawn with the billboards
+    bool support = c.type == CableType::SUPPORT; // stands out like its board
+    _ui.setAlpha(support ? 220 : _style.alpha + _style.alphaSpread * c.shade);
+    double width = support || c.type == CableType::DRAPED ? 2.5 : 2;
     for (size_t i = 1; i < c.ids.size(); ++i)
       _ui.drawThickLine(particles[c.ids[i - 1]].pos, particles[c.ids[i]].pos,
                         width);

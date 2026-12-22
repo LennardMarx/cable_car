@@ -1,5 +1,6 @@
 #include "../include/UI.h"
 #include <algorithm>
+#include <cstdio>
 
 UI::UI(int sizeX, int sizeY, double _scale, bool _resizable)
     : sizeX(sizeX), sizeY(sizeY), scale(_scale) {
@@ -56,11 +57,48 @@ Vec2 UI::toWorld(double _x, double _y) {
   return Vec2((_x - sizeX / 2) / scale, -(_y - sizeY / 2) / scale) - offset;
 }
 
+void UI::startRecording() {
+  recording = true;
+  recorded.clear();
+}
+
+const std::vector<RecordedShapes> &UI::stopRecording() {
+  recording = false;
+  return recorded;
+}
+
+void UI::record(const std::vector<SDL_FPoint> &_points) {
+  if (recorded.empty() || recorded.back().color.r != drawColor.r ||
+      recorded.back().color.a != drawColor.a)
+    recorded.push_back({drawColor, ""});
+  // same orientation for all, overlapping shapes would cancel out otherwise
+  int n = _points.size();
+  float area = 0;
+  for (int i = 0; i < n; ++i) {
+    const SDL_FPoint &p = _points[i], &q = _points[(i + 1) % n];
+    area += p.x * q.y - p.y * q.x;
+  }
+  char text[48];
+  for (int i = 0; i < n; ++i) {
+    const SDL_FPoint &p = _points[area < 0 ? n - 1 - i : i];
+    std::snprintf(text, sizeof(text), "%c%.1f %.1f", i == 0 ? 'M' : 'L', p.x, p.y);
+    recorded.back().path += text;
+  }
+  recorded.back().path += 'Z';
+}
+
 // function to draw line between two points
 void UI::drawLine(const Vec2 &_a, const Vec2 &_b) {
   SDL_FPoint a = toScreen(_a);
   SDL_FPoint b = toScreen(_b);
   SDL_RenderLine(renderer, a.x, a.y, b.x, b.y);
+  if (recording) { // as a quad of one pixel width
+    float dx = b.x - a.x, dy = b.y - a.y;
+    float len = std::max(1e-4f, std::sqrt(dx * dx + dy * dy));
+    float nx = -dy / len / 2, ny = dx / len / 2;
+    record({{a.x + nx, a.y + ny}, {b.x + nx, b.y + ny},
+            {b.x - nx, b.y - ny}, {a.x - nx, a.y - ny}});
+  }
 }
 
 // line as a quad with a given width in pixels
@@ -86,6 +124,8 @@ void UI::drawThickLine(const Vec2 &_a, const Vec2 &_b, double _width) {
                      {{a.x - nx, a.y - ny}, c, {0, 0}}};
   int indices[6] = {0, 1, 2, 0, 2, 3};
   SDL_RenderGeometry(renderer, nullptr, v, 4, indices, 6);
+  if (recording)
+    record({v[0].position, v[1].position, v[2].position, v[3].position});
 }
 
 void UI::drawCircle(const Vec2 &_c, double _r) {
@@ -122,6 +162,12 @@ void UI::fillPolygon(const std::vector<Vec2> &_points) {
   }
   SDL_RenderGeometry(renderer, nullptr, vertices.data(), vertices.size(),
                      indices.data(), indices.size());
+  if (recording) {
+    std::vector<SDL_FPoint> points;
+    for (const SDL_Vertex &v : vertices)
+      points.push_back(v.position);
+    record(points);
+  }
 }
 
 // scanline fill: crossings of every edge with the pixel row centers,

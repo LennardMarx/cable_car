@@ -65,6 +65,11 @@ The canvas fills its page (or iframe), the window is resizable natively. The vie
 ### Vines
 The vines are chains of particles simulated with position based dynamics (30 substeps per frame, distance constraints between neighbours, a soft bending constraint over two segments). They hang from 40 random nodes of the middle and near buildings (some of them growing branch tips), which are particles with infinite mass. While the city grows, the anchors follow their nodes (interpolated over the substeps), and cables whose ends move apart pay out rope instead of tearing. In 2D the bending keeps a rope from unwinding a loop, so the cables settle without bending at the start, and a cable found crossing itself bends freely for a second.
 
+### Billboards
+The billboards are links to the other pages. Each is a rigid rectangle (four particles, 60 kg, held together by its edges and diagonals) hanging from two cables at its top corners, simulated with the vines. One cable is a bit longer than the other (random side and amount), so the billboards hang tilted. The pod can hold on to the cables and to all four edges of the rectangles. Every billboard picks the pair of anchors that puts it closest to its place on the screen without overlapping another one.
+
+The texts are ordinary html links with the class `billboard` in `cable_car.html`, laid over the canvas. Every frame the simulation passes the position, angle and size of the rectangles to `Module.placeBillboard`, which moves the links. The pod is in front of the billboards: its shapes are recorded while they are drawn, and the page draws them again above the texts (`Module.placeOverlay`, an svg clipped to the rectangles which lets clicks through). To add a billboard, add a link there; the number and the widths of the rectangles follow from the page. The native build shows empty signs.
+
 ### Pod and arms
 The pod is a rigid body (position, orientation) with 40 kg. Each arm consists of two links which telescope together; inverse kinematics (law of cosines, like the double pendulum robot arm) places the elbow away from the pod, the telescope keeps the elbow at a comfortable bend. Every arm can apply a limited force between its shoulder and the hook; the reaction force acts on the vine, so the pod's weight pulls the vines down. When an arm is stretched to its limit a stiff mechanical stop engages.
 

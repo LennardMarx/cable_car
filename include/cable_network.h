@@ -4,6 +4,8 @@
 #pragma once
 #include "UI.h"
 #include "vec2.h"
+#include <algorithm>
+#include <cmath>
 #include <random>
 #include <vector>
 
@@ -25,7 +27,9 @@ struct Link {
 enum class CableType {
   HANGING, // one end on the canopy, one end free
   DRAPED,  // both ends on the canopy
-  TANGLED  // one end on the canopy, one end knotted into another cable
+  TANGLED, // one end on the canopy, one end knotted into another cable
+  SUPPORT, // one end on the canopy, one end on the corner of a billboard
+  EDGE     // edge of a billboard, rigid, only there to hold on to
 };
 
 struct Cable {
@@ -36,6 +40,23 @@ struct Cable {
   int firstLink;  // its links and bends are stored consecutively
   int firstBend;
   double bendOff = 0; // s without bending (lets a loop collapse)
+
+  // step of u of about half a meter (segments of the vines: 1, the edges of
+  // the billboards are a single long one)
+  double gripStep() const {
+    return 1.0 / std::max(1.0, std::round(segment / 0.5));
+  }
+};
+
+// rigid rectangle hanging from two cables at its top corners
+struct Board {
+  int corners[4]; // particles: top left, top right, bottom right, bottom left
+  Vec2 size;
+};
+
+struct BoardPose {
+  Vec2 pos; // center
+  double theta;
 };
 
 // point along a cable: u = segment index + fraction inside the segment
@@ -59,7 +80,9 @@ public:
   CableNetwork();
   ~CableNetwork();
 
-  void generate(unsigned, double, double, const std::vector<Vec2> &);
+  // anchors, sizes of the billboards
+  void generate(unsigned, double, double, const std::vector<Vec2> &,
+                const std::vector<Vec2> & = {});
   void clearForces();
   void substep(double);
 
@@ -76,6 +99,9 @@ public:
   const std::vector<Particle> &getParticles() const { return particles; }
   const std::vector<Cable> &getCables() const { return cables; }
 
+  const std::vector<Board> &getBoards() const { return boards; }
+  BoardPose getBoardPose(const Board &) const;
+
   void toggleWind() { windOn = !windOn; }
   bool getWindOn() const { return windOn; }
 
@@ -87,6 +113,7 @@ public:
 private:
   int addParticle(const Vec2 &, double);
   void addCable(int, int, double, CableType);
+  void addBoards(const std::vector<Vec2> &);
   void settle(double);
   void solveLink(const Link &, double);
   int randomAnchor();
@@ -99,6 +126,7 @@ private:
   std::vector<Link> links;
   std::vector<Link> bends; // soft links over two segments (bending)
   std::vector<Cable> cables;
+  std::vector<Board> boards;
   std::vector<int> anchors; // particles on the buildings cables hang from
   std::vector<Vec2> anchorFrom, anchorTo;
 
@@ -115,6 +143,11 @@ private:
   const int hangingCount = 28;       // free hanging vines
   const int drapedCount = 18;        // between two anchors
   const int tangleCount = 6;         // knotted into another cable
+  const double boardMass = 60;       // kg
+  const double boardGap = 1.5;       // m between boards and to the screen edge
+  const double minSupport = 2.5;     // m from the anchors down to a board
+  // cable lengths differ by this share of the width, the boards hang tilted
+  const double minTilt = 0.05, maxTilt = 0.12;
   const int iterations = 2;          // constraint iterations per substep
   const double bendStiffness = 0.05; // [0, 1] per iteration
   const double windStrength = 0.6;   // m/s^2

@@ -11,15 +11,67 @@
   <style>
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    /* texts of the billboards, placed by the simulation every frame */
+    .billboard {
+      position: absolute; top: 0; left: 0; visibility: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: bold; line-height: 1; white-space: nowrap;
+      user-select: none; -webkit-user-select: none;
+    }
+    /* clicks go through to the links */
+    #overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+    }
   </style>
 </head>
 
 
 <body class="project">
   <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+  <!-- one billboard per link, its width follows from the length of the text;
+       _top: leave the iframe on the coding page as well -->
+  <a class="billboard frontpage" href="../../index.html" target="_top" draggable="false">home/</a>
+  <a class="billboard frontpage" href="../../coding.html" target="_top" draggable="false">coding/</a>
+  <a class="billboard frontpage" href="../../research.html" target="_top" draggable="false">research/</a>
+  <!-- the pod where it is in front of a billboard, above the texts -->
+  <svg id="overlay" preserveAspectRatio="none">
+    <clipPath id="billboard_outlines"><path></path></clipPath>
+    <g clip-path="url(#billboard_outlines)"></g>
+  </svg>
   <script type='text/javascript'>
     var Module = {
-      canvas: (function () {return document.getElementById('canvas');})()
+      canvas: (function () {return document.getElementById('canvas');})(),
+      billboards: document.querySelectorAll('.billboard'),
+      // called for every billboard and frame (src/billboards.cpp): center,
+      // size and font size in canvas pixels, angle clockwise in radians
+      placeBillboard: function (i, x, y, w, h, angle, font) {
+        var canvas = Module.canvas, style = Module.billboards[i].style;
+        var k = canvas.clientWidth / canvas.width; // canvas -> css pixels
+        style.width = w * k + 'px';
+        style.height = h * k + 'px';
+        style.fontSize = font * k + 'px';
+        style.transform = 'translate(' + x * k + 'px,' + y * k + 'px) ' +
+                          'translate(-50%,-50%) rotate(' + angle + 'rad)';
+        style.visibility = 'visible';
+      },
+      // called every frame: canvas size, outlines of the billboards and the
+      // shapes in front of them (a line per color: color, tab, svg path)
+      placeOverlay: function (w, h, clip, shapes) {
+        var svg = document.getElementById('overlay'), group = svg.querySelector('g');
+        svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+        svg.querySelector('clipPath path').setAttribute('d', clip);
+        var lines = shapes.split('\n').filter(Boolean);
+        while (group.childNodes.length > lines.length)
+          group.removeChild(group.lastChild);
+        while (group.childNodes.length < lines.length)
+          group.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+        lines.forEach(function (line, i) {
+          var parts = line.split('\t');
+          group.childNodes[i].setAttribute('fill', parts[0]);
+          group.childNodes[i].setAttribute('d', parts[1]);
+        });
+      }
     };
   </script>
   <script src="cable_car.js"></script>

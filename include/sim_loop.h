@@ -3,6 +3,7 @@
 
 #pragma once
 #include "UI.h"
+#include "billboards.h"
 #include "cable_car.h"
 #include "city.h"
 #include "cable_network.h"
@@ -43,6 +44,7 @@ struct context {
   const int anchorCount = 40; // per 60 x 40 m of visible world
 
   CableNetwork cableNetwork;
+  Billboards billboards; // links of the page, hanging from cables
   CableCar cableCar;
   PathPlanner pathPlanner;
   HelperVars helperVars;
