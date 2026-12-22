@@ -243,7 +243,7 @@ void CableCar::plan(CableNetwork &_net, double _dt) {
         arm.cooldown = 0.3;
         continue;
       }
-      if (controllerState)
+      if (controllerState && slidingOn)
         climb(i, _net, _dt);
     } else if (arm.state == ArmState::REACHING) {
       Vec2 goal = _net.getPoint(arm.grip);

@@ -88,6 +88,9 @@ private:
   const double stopStiffness = 80 * mass;
   const double stopDamping = 15 * mass;
   const double hookSpeed = 15;       // m/s
+  // grasping hooks slide along their cable towards a better spot; without it
+  // the arms only move by letting go and gripping again
+  const bool slidingOn = false;
   const double climbSpeed = 2.5;     // m/s
   const double regripTime = 0.4;     // s before a new grip may be released
   const double swapThreshold = 1.5;  // m improvement to change a grip

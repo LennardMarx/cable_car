@@ -82,5 +82,5 @@ The world is covered by a 1 m grid. For every cell the planner counts the distin
 ### Gait
 Every arm has a preferred grip: out in its natural direction and shifted towards the target. Grip candidates on all vines within reach are scored by their distance to it, with penalties for crowding other hooks, reaching across the pod and floppy vine tips.
 - free arms reach for the best candidate
-- grasping arms slide along their vine towards a better spot (climbing)
+- grasping arms stay where they hold on; sliding along the vine towards a better spot can be switched on with `slidingOn` in `include/cable_car.h`
 - if at least three arms hold on, the one whose grip can be improved the most lets go and reaches for the better grip
