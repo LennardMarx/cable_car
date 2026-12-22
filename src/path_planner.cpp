@@ -46,6 +46,8 @@ void PathPlanner::buildSupport(const CableNetwork &_net) {
   for (int c = 0; c < (int)cables.size(); ++c) {
     int maxU = cables[c].ids.size() - 1;
     for (double u = 0; u <= maxU; u += cables[c].gripStep()) {
+      if (_net.isCovered({c, u}))
+        continue; // the pod doesn't hold on behind the billboards
       Vec2 p = _net.getPoint({c, u});
       int pc = (p.x + halfWidth) / cellSize;
       int pr = (p.y + halfHeight) / cellSize;

@@ -71,8 +71,8 @@ private:
   // controller (per unit mass / inertia)
   const double kp = 9, kd = 6;               // position
   const double kTheta = 120, kOmega = 22;    // orientation
-  const double maxSpeed = 5.0;               // reference speed [m/s]
-  const double maxAccel = 5.0;               // reference acceleration
+  const double maxSpeed = 6.0;               // reference speed [m/s]
+  const double maxAccel = 6.0;               // reference acceleration
   const double maxLag = 2.0;                 // max distance reference-pod
   const double maxArmForce = 1.3 * mass * 9.81;
   const double sideCompliance = 0.3;         // cost of forces across an arm
@@ -87,13 +87,14 @@ private:
   const double lead = 3.0;           // how far the grips reach ahead [m]
   const double stopStiffness = 80 * mass;
   const double stopDamping = 15 * mass;
-  const double hookSpeed = 15;       // m/s
+  const double hookSpeed = 20;       // m/s
   // grasping hooks slide along their cable towards a better spot; without it
   // the arms only move by letting go and gripping again
   const bool slidingOn = false;
   const double climbSpeed = 2.5;     // m/s
-  const double regripTime = 0.4;     // s before a new grip may be released
+  const double regripTime = 0.3;     // s before a new grip may be released
   const double swapThreshold = 1.5;  // m improvement to change a grip
+  const double coveredCost = 10;     // m, holding on behind a billboard
   const double crowding = 1.2;       // min distance between two hooks [m]
 };
 

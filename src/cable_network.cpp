@@ -191,6 +191,23 @@ BoardPose CableNetwork::getBoardPose(const Board &_board) const {
   return {(p[0] + p[1] + p[2] + p[3]) / 4, std::atan2(right.y, right.x)};
 }
 
+// cables run behind the billboards, only the edges themselves stay visible
+bool CableNetwork::isCovered(const CablePoint &_cp) const {
+  if (cables[_cp.cable].type == CableType::EDGE)
+    return false;
+  const double rim = 0.05; // m, the support cables end on the corners
+  Vec2 p = getPoint(_cp);
+  for (const Board &board : boards) {
+    Vec2 corner = particles[board.corners[0]].pos;
+    Vec2 right = (particles[board.corners[1]].pos - corner).normalized();
+    Vec2 down = (particles[board.corners[3]].pos - corner).normalized();
+    double x = (p - corner).dot(right), y = (p - corner).dot(down);
+    if (x > rim && x < board.size.x - rim && y > rim && y < board.size.y - rim)
+      return true;
+  }
+  return false;
+}
+
 int CableNetwork::addParticle(const Vec2 &_pos, double _invMass) {
   particles.push_back({_pos, _pos, {0, 0}, {0, 0}, _invMass});
   return particles.size() - 1;
@@ -418,9 +435,9 @@ void CableNetwork::draw(UI &_ui, const CableStyle &_style) {
   for (const Cable &c : cables) {
     if (c.type == CableType::EDGE)
       continue; // drawn with the billboards
-    bool support = c.type == CableType::SUPPORT; // stands out like its board
-    _ui.setAlpha(support ? 220 : _style.alpha + _style.alphaSpread * c.shade);
-    double width = support || c.type == CableType::DRAPED ? 2.5 : 2;
+    _ui.setAlpha(_style.alpha + _style.alphaSpread * c.shade);
+    bool thick = c.type == CableType::SUPPORT || c.type == CableType::DRAPED;
+    double width = thick ? 2.5 : 2;
     for (size_t i = 1; i < c.ids.size(); ++i)
       _ui.drawThickLine(particles[c.ids[i - 1]].pos, particles[c.ids[i]].pos,
                         width);

@@ -68,8 +68,8 @@ struct CablePoint {
 
 // how the cables are drawn (the city decides, they belong to its layer)
 struct CableStyle {
-  double alpha = 95;       // alpha of the faintest cable
-  double alphaSpread = 45; // added depending on the cable's shade
+  double alpha = 180;      // alpha of the faintest cable
+  double alphaSpread = 0;  // added depending on the cable's shade
   bool mounts = true;      // circles where the cables hang from the city
 };
 
@@ -101,6 +101,7 @@ public:
 
   const std::vector<Board> &getBoards() const { return boards; }
   BoardPose getBoardPose(const Board &) const;
+  bool isCovered(const CablePoint &) const; // hidden behind a billboard
 
   void toggleWind() { windOn = !windOn; }
   bool getWindOn() const { return windOn; }

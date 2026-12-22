@@ -215,7 +215,9 @@ void ParallaxCity::drawBack(UI &_ui) {
 
 void ParallaxCity::drawFront(UI &_ui) { drawLayer(_ui, 2); }
 
-// the cables belong to the middle layer: same intensity, no mounts
+// the cables stand out from the middle layer, no mounts
 CableStyle ParallaxCity::cableStyle() const {
-  return {alpha[1] - 10, 20, false};
+  CableStyle style;
+  style.mounts = false;
+  return style;
 }

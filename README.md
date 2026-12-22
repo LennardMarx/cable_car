@@ -53,7 +53,7 @@ Every building is a closed outline of nodes (counter clockwise). Below the growt
 Nodes are never removed, only inserted, so a node index is a stable attachment point that moves with the growth.
 
 ## Parallax skyline
-A second, static city (`ParallaxCity`) without growth, in three layers: far towers showing at the top of the screen (faintest), the middle layer filling most of it (the cables hang from its facades and sky bridges, the pod climbs in it) and near rooftops along the bottom (strongest, drawn in front of the pod). The cables have the intensity of the middle layer and no mounts. The view follows the pod sideways: the far layer shifts with the pod, the middle layer a bit against it and the near one strongly against it. The cables and the pod are drawn shifted with the middle layer, their physics is unaffected (the mouse maps back into it).
+A second, static city (`ParallaxCity`) without growth, in three layers: far towers showing at the top of the screen (faintest), the middle layer filling most of it (the cables hang from its facades and sky bridges, the pod climbs in it) and near rooftops along the bottom (strongest, drawn in front of the pod). The cables all have the same intensity, stronger than the middle layer, and no mounts. The view follows the pod sideways: the far layer shifts with the pod, the middle layer a bit against it and the near one strongly against it. The cables and the pod are drawn shifted with the middle layer, their physics is unaffected (the mouse maps back into it).
 
 The cities are interchangeable: both implement `City` (`include/city.h`), pick one with `cityType` in `include/sim_loop.h` (`CityType::PARALLAX` or `CityType::GROWING`).
 
@@ -80,7 +80,7 @@ A reference point moves towards the target with limited speed and acceleration. 
 The world is covered by a 1 m grid. For every cell the planner counts the distinct vines a pod there could reach (from the current, moving cable positions). Cells with at least three vines are supported. Dijkstra from the pod finds everything reachable over supported cells, with steps through weakly supported cells costing more, so wide, dense corridors are preferred. The goal is the reachable cell closest to the target (the target itself if possible); the path is shortened by string pulling and, if the target lies outside the supported area, the last bit is taken directly. The controller follows a point 3 m ahead on the path; the path is renewed every 0.5 s or when the target moves.
 
 ### Gait
-Every arm has a preferred grip: out in its natural direction and shifted towards the target. Grip candidates on all vines within reach are scored by their distance to it, with penalties for crowding other hooks, reaching across the pod and floppy vine tips.
+Every arm has a preferred grip: out in its natural direction and shifted towards the target. Grip candidates on all vines within reach are scored by their distance to it, with penalties for crowding other hooks, reaching across the pod and floppy vine tips. Vines hidden behind a billboard are no candidates (the pod would seem to hold on to nothing), it takes the edges of the billboard instead.
 - free arms reach for the best candidate
 - grasping arms stay where they hold on; sliding along the vine towards a better spot can be switched on with `slidingOn` in `include/cable_car.h`
 - if at least three arms hold on, the one whose grip can be improved the most lets go and reaches for the better grip

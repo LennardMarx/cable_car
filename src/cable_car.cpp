@@ -39,8 +39,14 @@ double CableCar::gripCost(int _i, const CablePoint &_grip,
   double dist = (p - s).length();
   if (!_current && (dist > grabReach || dist < minReach))
     return inf;
+  // behind a billboard the hook would seem to hold on to nothing
+  bool covered = _net.isCovered(_grip);
+  if (!_current && covered)
+    return inf;
 
   double cost = (p - idealGrip(_i)).length();
+  if (covered) // a billboard swung in front of it, change soon
+    cost += coveredCost;
   if (dist > grabReach) // strained arm
     cost += 20 * (dist - grabReach);
   if (dist < minReach) // cramped arm
@@ -247,8 +253,8 @@ void CableCar::plan(CableNetwork &_net, double _dt) {
         climb(i, _net, _dt);
     } else if (arm.state == ArmState::REACHING) {
       Vec2 goal = _net.getPoint(arm.grip);
-      // target swung out of reach -> choose again
-      if ((goal - s).length() > softReach) {
+      // target swung out of reach or behind a billboard -> choose again
+      if ((goal - s).length() > softReach || _net.isCovered(arm.grip)) {
         arm.grip = findGrip(i, _net);
         if (!arm.grip.valid()) {
           arm.state = ArmState::RETRACTED;
